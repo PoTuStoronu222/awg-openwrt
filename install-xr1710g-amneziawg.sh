@@ -1,13 +1,11 @@
 #!/bin/sh
 set -eu
 
-revision='r38634-899e928421'
 kernel='6.18.64~847be07f7118749047ebf860a0b05de6-r1'
 base='https://raw.githubusercontent.com/PoTuStoronu222/awg-openwrt/xr1710g-apk-download'
 board="$(ubus call system board)"
 [ "$(printf '%s' "$board" | jsonfilter -e '@.board_name')" = 'gemtek,xr1710g-ubi' ] || { echo 'Ошибка: требуется Gemtek XR1710G (UBI).' >&2; exit 1; }
 [ "$(printf '%s' "$board" | jsonfilter -e '@.release.target')" = 'airoha/an7581' ] || { echo 'Ошибка: неверная платформа OpenWrt.' >&2; exit 1; }
-[ "$(printf '%s' "$board" | jsonfilter -e '@.release.revision')" = "$revision" ] || { echo 'Ошибка: нужна OpenWrt SNAPSHOT r38634-899e928421.' >&2; exit 1; }
 apk list -I kernel | grep -F "kernel-$kernel " >/dev/null || { echo 'Ошибка: ABI ядра не совпадает.' >&2; exit 1; }
 
 dir="$(mktemp -d /tmp/xr1710g-awg.XXXXXX)"
