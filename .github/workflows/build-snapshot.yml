@@ -250,12 +250,39 @@ jobs:
 
           ls -la awgrelease/
 
+      - name: Verify XR1710G APK metadata and kernel dependency
+        if: steps.existing.outputs.result != 'true'
+        env:
+          EXPECTED_ABI: ${{ matrix.build_env.vermagic }}
+          EXPECTED_ARCH: ${{ matrix.build_env.pkgarch }}
+        run: |
+          set -euo pipefail
+          SDK_DIR=$(find . -maxdepth 1 -name "openwrt-sdk-*" -type d -print -quit)
+          APK="$SDK_DIR/staging_dir/host/bin/apk"
+          IFS=- read -r kernel_version kernel_release kernel_hash <<< "$EXPECTED_ABI"
+          [[ "$kernel_hash" =~ ^[0-9a-f]{32}$ ]]
+          expected_kernel="kernel=${kernel_version}~${kernel_hash}-r${kernel_release}"
+          for package in kmod-amneziawg amneziawg-tools luci-proto-amneziawg luci-i18n-amneziawg-ru; do
+            file=$(find awgrelease -maxdepth 1 -name "${package}_*.apk" -print -quit)
+            test -n "$file"
+            "$APK" adbdump "$file" > "${file}.metadata.txt"
+            grep -Fx "  name: $package" "${file}.metadata.txt"
+          done
+          kmod_metadata=$(find awgrelease -name 'kmod-amneziawg_*.metadata.txt' -print -quit)
+          grep -Fx "  arch: $EXPECTED_ARCH" "$kmod_metadata"
+          grep -Fx "    - $expected_kernel" "$kmod_metadata"
+          grep -F 'name: amneziawg.ko' "$kmod_metadata"
+          cat "$kmod_metadata"
+          sha256sum awgrelease/*.apk
+
       - name: Upload Snapshot packages for publishing
         if: steps.existing.outputs.result != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: snapshot-packages-${{ matrix.build_env.revision }}-${{ matrix.build_env.target }}-${{ matrix.build_env.subtarget }}
-          path: awgrelease/*.apk
+          path: |
+            awgrelease/*.apk
+            awgrelease/*.metadata.txt
           if-no-files-found: error
           retention-days: 3
 
@@ -263,7 +290,7 @@ jobs:
     name: Publish Snapshot prereleases
     runs-on: ubuntu-latest
     needs: [discover, build]
-    if: false # Release publication enabled after package metadata has been checked.
+    if: needs.discover.result == 'success' && needs.build.result == 'success'
     steps:
       - name: Download newly built Snapshot packages
         id: download
