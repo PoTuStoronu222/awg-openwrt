@@ -1,17 +1,14 @@
 name: XR1710G - Build AmneziaWG for OpenWrt Snapshot
 
 on:
+  schedule:
+    - cron: '23 3 * * *'
   workflow_dispatch:
     inputs:
-      expected_revision:
-        description: "Installed XR1710G OpenWrt revision"
-        required: true
-        default: "r38634-899e928421"
-        type: string
       expected_abi:
-        description: "Installed XR1710G kernel ABI"
-        required: true
-        default: "6.18.64-1-847be07f7118749047ebf860a0b05de6"
+        description: "Optional: require this exact installed XR1710G kernel ABI"
+        required: false
+        default: ""
         type: string
       force_rebuild:
         description: "Rebuild and replace packages even if this Snapshot ABI is already published"
@@ -73,13 +70,12 @@ jobs:
           SUBTARGETS: ${{ needs.prepare.outputs.subtargets }}
         run: node snapshot-index.js "$TARGETS" "$SUBTARGETS"
 
-      - name: Verify installed XR1710G revision and kernel ABI
+      - name: Verify XR1710G target and requested kernel ABI
         env:
           CONFIG: ${{ steps.config.outputs.job-config }}
-          EXPECTED_REVISION: ${{ inputs.expected_revision }}
           EXPECTED_ABI: ${{ inputs.expected_abi }}
         run: |
-          node -e 'const c=JSON.parse(process.env.CONFIG); if(c.length !== 1 || c[0].target !== "airoha" || c[0].subtarget !== "an7581" || c[0].revision !== process.env.EXPECTED_REVISION || c[0].vermagic !== process.env.EXPECTED_ABI) { console.error("SDK revision or ABI does not match the installed XR1710G", c); process.exit(1); }' 
+          node -e 'const c=JSON.parse(process.env.CONFIG); if(c.length !== 1 || c[0].target !== "airoha" || c[0].subtarget !== "an7581" || c[0].pkgarch !== "aarch64_cortex-a53" || (process.env.EXPECTED_ABI && c[0].vermagic !== process.env.EXPECTED_ABI)) { console.error("SDK target, architecture or requested kernel ABI mismatch", c); process.exit(1); }'
 
   build:
     name: "${{ matrix.build_env.revision }} - ${{ matrix.build_env.target }}/${{ matrix.build_env.subtarget }}"
@@ -297,6 +293,7 @@ jobs:
         if: steps.download.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_REBUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.force_rebuild }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -334,8 +331,14 @@ jobs:
                 --prerelease
             fi
 
-            gh release upload "$release_tag" "${release_assets[@]}" \
-              --repo "$GITHUB_REPOSITORY" \
-              --clobber
+            if [ "$FORCE_REBUILD" = true ]; then
+              gh release upload "$release_tag" "${release_assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            else
+              existing_assets=$(gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+              for asset in "${release_assets[@]}"; do
+                if ! grep -Fxq -- "$(basename "$asset")" <<< "$existing_assets"; then
+                  gh release upload "$release_tag" "$asset" --repo "$GITHUB_REPOSITORY"
+                fi
+              done
+            fi
           done < <(printf '%s\n' "${!release_tags[@]}" | sort)
-
