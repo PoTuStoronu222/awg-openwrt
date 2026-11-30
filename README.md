@@ -35,6 +35,14 @@ cat /etc/modules.d/90-amneziawg
 
 [Релиз для OpenWrt SNAPSHOT r38634-899e928421](https://github.com/PoTuStoronu222/awg-openwrt/releases/tag/snapshot-r38634-899e928421) · [Сборка для XR1710G в GitHub Actions](https://github.com/PoTuStoronu222/awg-openwrt/actions/workflows/build-snapshot.yml) · [Прямые файлы и установщик](https://github.com/PoTuStoronu222/awg-openwrt/tree/xr1710g-apk-download)
 
+## Автоматические сборки для XR1710G
+
+GitHub Actions ежедневно проверяет официальный OpenWrt SNAPSHOT для `airoha/an7581`. При появлении новой сборки он использует её SDK, проверяет зависимость APK от точного ABI ядра и публикует четыре пакета в отдельном prerelease. Уже опубликованные пакеты для прежних версий сохраняются.
+
+Ручной запуск доступен во вкладке [Actions](https://github.com/PoTuStoronu222/awg-openwrt/actions/workflows/build-snapshot.yml): параметр `expected_abi` можно заполнить, чтобы сборка остановилась, если ABI текущего SDK не совпадает с указанным. `force_rebuild` заменяет одноимённые файлы только для выбранной текущей версии; обычно его включать не нужно.
+
+Для другой прошивки перед установкой сравните её ABI (`apk list -I kernel`) с ABI в имени APK и используйте только совпадающий набор. Сборка работает с актуальным официальным SDK, а не с произвольной пользовательской прошивкой. GitHub не видит установленную на роутере прошивку и не устанавливает пакеты автоматически. Приведённая выше команда установщика пока рассчитана только на указанный в ней прежний ABI; новые пакеты доступны в [Releases](https://github.com/PoTuStoronu222/awg-openwrt/releases).
+
 При смене ABI ядра требуется совместимый официальный OpenWrt SDK и новая сборка. Не подменяйте ABI и не отключайте проверку зависимостей ядра.
 
 Пакеты собраны в этом форке на основе [2Grey/awg-openwrt](https://github.com/2Grey/awg-openwrt) и исходников проекта [AmneziaWG](https://github.com/amnezia-vpn). Это не официальный пакет OpenWrt или Amnezia.
