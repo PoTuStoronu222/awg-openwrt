@@ -170,7 +170,7 @@ jobs:
           BASE_URL="https://downloads.openwrt.org/snapshots/targets/airoha/an7581"
           test "$(curl -fsSL "$BASE_URL/version.buildinfo")" = "$EXPECTED_REVISION"
           curl -fsSL "$BASE_URL/sha256sums" -o sha256sums.openwrt
-          wget -O "$SDK_FILE" "$SDK_URL"
+          wget --quiet --continue --tries=12 --timeout=60 --retry-on-http-error=429,500,502,503,504 -O "$SDK_FILE" "$SDK_URL"
           awk -v f="$SDK_FILE" '$2 == f || $2 == "*" f {print}' sha256sums.openwrt | tee sdk.sha256
           test -s sdk.sha256
           sha256sum -c sdk.sha256
