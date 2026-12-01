@@ -1,0 +1,75 @@
+name: XR1710G - monitor OpenWrt changes
+on:
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+    inputs:
+      test_notification:
+        description: Send one clearly marked test notification
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: xr1710g-openwrt-monitor
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Airoha changes and notify XR1710G owner
+        uses: actions/github-script@v7
+        env:
+          TEST_NOTIFICATION: ${{ inputs.test_notification }}
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const existing = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'all', per_page: 100, creator: 'github-actions[bot]'
+            });
+            const seen = new Set(existing.flatMap(i => (i.body || '').match(/xr1710g-openwrt-commit:([0-9a-f]{40})/g) || []));
+            if (process.env.TEST_NOTIFICATION === 'true') {
+              await github.rest.issues.create({owner, repo,
+                title: '[XR1710G] Проверка уведомлений GitHub и почты',
+                body: 'Это проверочное уведомление. Нового исправления оно не означает. Можно закрыть это сообщение.'});
+              return;
+            }
+            const baseline = Date.parse('2026-12-01T00:00:00Z');
+            const since = new Date(Math.max(baseline, Date.now() - 60 * 86400000)).toISOString();
+            const commits = await github.paginate(github.rest.repos.listCommits, {
+              owner: 'openwrt', repo: 'openwrt', sha: 'main',
+              path: 'target/linux/airoha', since, per_page: 100
+            });
+            for (const item of commits.reverse()) {
+              const marker = 'xr1710g-openwrt-commit:' + item.sha;
+              if (seen.has(marker)) continue;
+              const info = await github.rest.repos.getCommit({owner:'openwrt', repo:'openwrt', ref:item.sha});
+              const message = info.data.commit.message;
+              const files = info.data.files || [];
+              const relevant = /xr1710g|an7581/i.test(message) ||
+                files.some(f => /xr1710g|an7581/i.test(f.filename));
+              if (!relevant) continue;
+              const title = message.split('\n')[0].slice(0, 180);
+              const body = [
+                'Найдено изменение OpenWrt, которое может относиться к Gemtek XR1710G (UBI) или платформе airoha/an7581.',
+                '',
+                '**Это автоматический отбор, а не оценка критичности и не подтверждение, что исправление уже вошло в доступный образ.**',
+                '',
+                'Изменение: ' + info.data.html_url,
+                '',
+                'Описание разработчика:',
+                '```',
+                message.replace(/```/g, "'''").slice(0, 5000),
+                '```',
+                '',
+                'Проверьте доступный SNAPSHOT и совместимость ABI перед обновлением. Роутер автоматически не изменяется.',
+                '',
+                '<!-- ' + marker + ' -->'
+              ].join('\n');
+              await github.rest.issues.create({owner, repo, title: '[XR1710G] ' + title, body});
+              seen.add(marker);
+            }
+            core.info('XR1710G monitoring completed.');
+
