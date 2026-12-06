@@ -50,17 +50,17 @@ done
 [ "$found" = 1 ] || fail "комплект APK для ABI $abi не найден в релизах"
 echo "Найден релиз $tag; получаем список файлов через GitHub API"
 wget -q -T 30 -O "$tmp/release.json" "$api/releases/tags/$tag" || fail "не удалось получить метаданные релиза $tag через GitHub API"
-release_tag=$(jsonfilter -e '@.tag_name' < "$tmp/release.json" 2>/dev/null || true)
+release_tag=$(jsonfilter -i "$tmp/release.json" -e '@.tag_name' 2>/dev/null || true)
 [ "$release_tag" = "$tag" ] || fail "GitHub API вернул неожиданный релиз вместо $tag"
 
 find_asset_id() {
     wanted=$1
     i=0
     while [ "$i" -lt 64 ]; do
-        asset_name=$(jsonfilter -e "@.assets[$i].name" < "$tmp/release.json" 2>/dev/null || true)
+        asset_name=$(jsonfilter -i "$tmp/release.json" -e "@.assets[$i].name" 2>/dev/null || true)
         [ -n "$asset_name" ] || break
         if [ "$asset_name" = "$wanted" ]; then
-            asset_id=$(jsonfilter -e "@.assets[$i].id" < "$tmp/release.json" 2>/dev/null || true)
+            asset_id=$(jsonfilter -i "$tmp/release.json" -e "@.assets[$i].id" 2>/dev/null || true)
             case "$asset_id" in ''|*[!0-9]*) return 1 ;; esac
             echo "$asset_id"
             return 0
