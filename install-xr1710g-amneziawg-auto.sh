@@ -62,7 +62,7 @@ find_asset_id() {
         if [ "$asset_name" = "$wanted" ]; then
             asset_id=$(jsonfilter -e "@.assets[$i].id" < "$tmp/release.json" 2>/dev/null || true)
             case "$asset_id" in ''|*[!0-9]*) return 1 ;; esac
-            printf '%s\\n' "$asset_id"
+            echo "$asset_id"
             return 0
         fi
         i=$((i + 1))
@@ -74,8 +74,7 @@ cd "$tmp"
 for package in $packages; do
     filename="${package}_${tag}_${abi}_${arch}_airoha_an7581.apk"
     asset_id=$(find_asset_id "$filename") || fail "в релизе $tag не найден файл $filename"
-    wget -q -T 30 --header='Accept: application/octet-stream' \\
-        -O "$filename" "$api/releases/assets/$asset_id" || fail "не удалось скачать $filename через GitHub API"
+    wget -q -T 30 --header='Accept: application/octet-stream' -O "$filename" "$api/releases/assets/$asset_id" || fail "не удалось скачать $filename через GitHub API"
 done
 sha256sum -c checksums || fail 'контрольная сумма APK не совпала'
 if [ "$mode" = --check ]; then echo 'Проверка завершена: все четыре APK подходят по имени и контрольной сумме.'; exit 0; fi
