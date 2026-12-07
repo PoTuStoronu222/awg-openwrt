@@ -30,7 +30,6 @@ tmp=$(mktemp -d /tmp/xr1710g-awg.XXXXXX) || fail 'не удалось созда
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 packages='kmod-amneziawg amneziawg-tools luci-proto-amneziawg luci-i18n-amneziawg-ru'
 index='https://raw.githubusercontent.com/PoTuStoronu222/awg-openwrt/xr1710g-release-index/xr1710g-release-index.txt'
-api='https://api.github.com/repos/PoTuStoronu222/awg-openwrt'
 wget -q -T 30 -O "$tmp/index" "$index" || fail 'не удалось скачать список релизов; проверьте соединение с GitHub'
 found=0
 for tag in $(awk '!seen[$1]++ {print $1}' "$tmp/index"); do
@@ -48,33 +47,12 @@ for tag in $(awk '!seen[$1]++ {print $1}' "$tmp/index"); do
     if [ "$complete" = 1 ]; then found=1; break; fi
 done
 [ "$found" = 1 ] || fail "комплект APK для ABI $abi не найден в релизах"
-echo "Найден релиз $tag; получаем список файлов через GitHub API"
-wget -q -T 30 -O "$tmp/release.json" "$api/releases/tags/$tag" || fail "не удалось получить метаданные релиза $tag через GitHub API"
-release_tag=$(jsonfilter -i "$tmp/release.json" -e '@.tag_name' 2>/dev/null || true)
-[ "$release_tag" = "$tag" ] || fail "GitHub API вернул неожиданный релиз вместо $tag"
-
-find_asset_id() {
-    wanted=$1
-    i=0
-    while [ "$i" -lt 64 ]; do
-        asset_name=$(jsonfilter -i "$tmp/release.json" -e "@.assets[$i].name" 2>/dev/null || true)
-        [ -n "$asset_name" ] || break
-        if [ "$asset_name" = "$wanted" ]; then
-            asset_id=$(jsonfilter -i "$tmp/release.json" -e "@.assets[$i].id" 2>/dev/null || true)
-            case "$asset_id" in ''|*[!0-9]*) return 1 ;; esac
-            echo "$asset_id"
-            return 0
-        fi
-        i=$((i + 1))
-    done
-    return 1
-}
-
+echo "Найден релиз $tag; скачиваем пакеты с raw GitHub"
 cd "$tmp"
 for package in $packages; do
     filename="${package}_${tag}_${abi}_${arch}_airoha_an7581.apk"
-    asset_id=$(find_asset_id "$filename") || fail "в релизе $tag не найден файл $filename"
-    wget -q -T 30 --header='Accept: application/octet-stream' -O "$filename" "$api/releases/assets/$asset_id" || fail "не удалось скачать $filename через GitHub API"
+    raw="https://raw.githubusercontent.com/PoTuStoronu222/awg-openwrt/xr1710g-release-index/apk/$tag/$filename"
+    wget -q -T 30 -O "$filename" "$raw" || fail "не удалось скачать $filename с raw GitHub"
 done
 sha256sum -c checksums || fail 'контрольная сумма APK не совпала'
 if [ "$mode" = --check ]; then echo 'Проверка завершена: все четыре APK подходят по имени и контрольной сумме.'; exit 0; fi

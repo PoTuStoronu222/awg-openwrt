@@ -345,7 +345,9 @@ jobs:
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           node generate-xr1710g-release-index.js "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/xr1710g-release-index.txt"
-      - name: Publish index while keeping previous releases
+      - name: Publish index and raw APK copies
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
@@ -353,7 +355,18 @@ jobs:
           git fetch origin xr1710g-release-index
           git checkout -B xr1710g-release-index origin/xr1710g-release-index
           cp "$RUNNER_TEMP/xr1710g-release-index.txt" xr1710g-release-index.txt
-          git add xr1710g-release-index.txt
+          while read -r tag digest filename; do
+            [ -n "$tag" ] || continue
+            case "$tag/$filename" in *[!a-zA-Z0-9._/-]*|*..*) echo 'Invalid index entry' >&2; exit 1 ;; esac
+            mkdir -p "apk/$tag"
+            file="apk/$tag/$filename"
+            if ! printf '%s  %s\n' "$digest" "$file" | sha256sum -c --status 2>/dev/null; then
+              rm -f "$file"
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$filename" --dir "apk/$tag"
+              printf '%s  %s\n' "$digest" "$file" | sha256sum -c
+            fi
+          done < xr1710g-release-index.txt
+          git add xr1710g-release-index.txt apk/
           if ! git diff --cached --quiet; then
             git commit -m 'Update XR1710G release index'
             git push origin HEAD:xr1710g-release-index
