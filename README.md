@@ -7,7 +7,7 @@
 На XR1710G подключитесь по SSH от root и выполните:
 
 ```sh
-wget -O /tmp/install-xr1710g-awg.sh https://raw.githubusercontent.com/PoTuStoronu222/awg-openwrt/4840d0e5946456405c0eb76acb681002e8d12413/install-xr1710g-amneziawg-auto.sh && echo 'b2f444f9e600deb89519efc857e563da4f6bb37d1f486a8cd180181f1aa8fe48  /tmp/install-xr1710g-awg.sh' | sha256sum -c && sh /tmp/install-xr1710g-awg.sh
+wget -O /tmp/install-xr1710g-awg.sh https://raw.githubusercontent.com/PoTuStoronu222/awg-openwrt/b206473c29a3127761f6ce5e244e7f3677fbdaf7/install-xr1710g-amneziawg-auto.sh && echo '203f8697ad7058eb5571166bbed480a111337583f07f041f9f6efd6f0919e689  /tmp/install-xr1710g-awg.sh' | sha256sum -c && sh /tmp/install-xr1710g-awg.sh
 ```
 
 Установщик определяет модель, платформу, архитектуру и полный ABI ядра. Он находит в [Releases](https://github.com/PoTuStoronu222/awg-openwrt/releases) комплект из четырёх APK для этого ABI, проверяет их SHA-256 по индексу релизов и устанавливает. Если полного комплекта нет, установка останавливается. Пакеты для другого ABI использовать нельзя.
@@ -20,7 +20,7 @@ wget -O /tmp/install-xr1710g-awg.sh https://raw.githubusercontent.com/PoTuStoron
 sh /tmp/install-xr1710g-awg.sh --check
 ```
 
-Для прежнего ABI `6.18.64-1-847be07f7118749047ebf860a0b05de6` предусмотрены копии файлов на raw GitHub. Если скачивание других пакетов с GitHub Releases недоступно, передайте нужные APK с компьютера.
+Пакеты скачиваются с raw GitHub, а если файл недоступен или не прошёл проверку SHA-256, установщик пробует GitHub Releases. `--check` проверяет наличие и суммы всех четырёх APK, но не устанавливает пакеты и не проверяет загрузку модуля.
 
 Проверить установленное ядро можно командой `apk list -I kernel`. Например, `kernel-6.18.64~847be07f7118749047ebf860a0b05de6-r1` соответствует ABI `6.18.64-1-847be07f7118749047ebf860a0b05de6` в именах APK.
 
@@ -36,7 +36,7 @@ cat /etc/modules.d/90-amneziawg
 
 ## Автоматические сборки
 
-[GitHub Actions](https://github.com/PoTuStoronu222/awg-openwrt/actions/workflows/build-snapshot.yml) ежедневно проверяет официальный OpenWrt SNAPSHOT для `airoha/an7581`. Если полного комплекта APK для ABI ядра и архитектуры ещё нет, он использует доступный SDK, проверяет зависимость модуля от точного ABI и публикует четыре APK. При новой ревизии с тем же ABI существующий комплект используется повторно. Прежние релизы и пакеты сохраняются.
+Когда Actions включён для форка, [сборка GitHub Actions](https://github.com/PoTuStoronu222/awg-openwrt/actions/workflows/build-snapshot.yml) ежедневно проверяет официальный OpenWrt SNAPSHOT для `airoha/an7581`. Если полного комплекта APK для ABI ядра и архитектуры ещё нет, он использует доступный SDK, проверяет зависимость модуля от точного ABI и публикует четыре APK. При новой ревизии с тем же ABI существующий комплект используется повторно. Прежние релизы и пакеты сохраняются.
 
 Проверку можно запустить вручную: **Actions → XR1710G - Build AmneziaWG for OpenWrt Snapshot → Run workflow**. В `expected_abi` можно указать ABI своего ядра: при несовпадении с текущим SDK сборка остановится. Если оставить поле пустым, будет использован ABI текущего официального SNAPSHOT.
 
